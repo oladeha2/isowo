@@ -1,0 +1,64 @@
+[project]
+name = "isowo"
+version = "0.1.0"
+description = "Fantasy Premier League transfer insights API"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.115.12",
+    "beanie>=2.1.0",
+    "pydantic-settings>=2.9.1",
+    "httpx>=0.27.0",
+    "celery>=5.5.3",
+    "redis>=6.2.0",
+    "loguru>=0.7.3",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.5.1",
+    "ruff>=0.14.10",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "freezegun>=1.0",
+]
+
+[tool.ruff]
+line-length = 95
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "S105",
+    "D203",
+    "D212",
+    "D100",
+    "D104",
+    "D107",
+    "D102",
+    "D213",
+    "COM812",
+    "TRY003",
+    "EM101",
+    "ERA001",
+    "S106",
+    "FAST002",
+    "B008",
+    "PLC0415",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/apps/**/*.py" = ["ANN201"]
+"tests/**/*.py" = ["S101", "ANN", "D", "PLR2004", "ARG"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests (run against live API)",
+]
+strict_markers = true
+addopts = "--strict-markers"
+asyncio_mode = "auto"
+log_cli = true
+log_cli_level = "INFO"
