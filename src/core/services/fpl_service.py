@@ -24,3 +24,33 @@ class FPLService:
             response.raise_for_status()
 
         return response.json()
+
+    async def get_league_standings(self, league_id: int) -> list[dict[str, Any]]:
+        """Fetch all pages of classic league standings."""
+        all_results: list[dict[str, Any]] = []
+        page = 1
+
+        logger.info("Fetching league standings for league {id}", id=league_id)
+
+        async with httpx.AsyncClient() as client:
+            while True:
+                url = (
+                    f"{self.base_url}/leagues-classic/"
+                    f"{league_id}/standings/?page_standings={page}"
+                )
+                response = await client.get(url, timeout=30)
+                response.raise_for_status()
+                data = response.json()
+
+                all_results.extend(data["standings"]["results"])
+
+                if not data["standings"]["has_next"]:
+                    break
+                page += 1
+
+        logger.info(
+            "Fetched {count} standings entries across {pages} page(s)",
+            count=len(all_results),
+            pages=page,
+        )
+        return all_results

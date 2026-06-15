@@ -1,6 +1,7 @@
 """Celery application entry point."""
 
 from celery import Celery
+from celery.schedules import crontab
 
 from src.core.logging import logger, setup_logging
 from src.core.settings import settings
@@ -8,7 +9,7 @@ from src.core.settings import settings
 setup_logging(env=settings.ENV, log_level=settings.LOG_LEVEL)
 
 celery = Celery(settings.APP_NAME)
-celery.autodiscover_tasks(["src", "src.domains.players"])
+celery.autodiscover_tasks(["src", "src.domains.players", "src.domains.managers"])
 
 celery.conf.broker_url = settings.CELERY_BROKER_URL
 celery.conf.result_backend = settings.CELERY_BACKEND_URL
@@ -16,6 +17,10 @@ celery.conf.beat_schedule = {
     "sync-fpl-players-every-6h": {
         "task": "sync-fpl-players",
         "schedule": 21600,
+    },
+    "sync-fpl-managers-daily-midnight": {
+        "task": "sync-fpl-managers",
+        "schedule": crontab(hour=0, minute=0),
     },
 }
 

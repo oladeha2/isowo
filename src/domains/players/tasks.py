@@ -14,7 +14,7 @@ async def _sync_fpl_players() -> int:
     await init_db(document_models=[Player])
     fpl_service = FPLService()
     player_service = PlayerService()
-    
+
     data = await fpl_service.get_bootstrap_static()
     return await player_service.sync_players(data["elements"])
 

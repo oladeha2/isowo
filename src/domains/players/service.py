@@ -12,6 +12,10 @@ from src.domains.players.schemas import FPLPlayerResponse
 class PlayerService:
     """Handles parsing and persisting FPL player data."""
 
+    async def get_all(self) -> list[Player]:
+        """Return all players from the database."""
+        return await Player.find_all().to_list()
+
     async def sync_players(self, players_data: list[dict]) -> int:
         """Parse, validate, and upsert all players. Returns count upserted."""
         now = datetime.now(tz=UTC)
