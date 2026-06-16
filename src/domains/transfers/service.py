@@ -11,9 +11,12 @@ from src.core.logging import logger
 from src.core.services.fpl import FPLService
 from src.domains.transfers.models import Transfer
 from src.domains.transfers.schemas import (
+    AnalyticsQuery,
     FPLTransferResponse,
+    ManagerAnalytics,
     ManagerSummary,
     PlayerSummary,
+    TransferDetail,
     TransferOut,
     TransferQuery,
 )
@@ -104,6 +107,124 @@ class TransferService:
                 time=doc["time"],
             )
             for doc in docs
+        ]
+
+    @staticmethod
+    def _build_manager_analytics(
+        manager: ManagerSummary, transfers: list[TransferDetail]
+    ) -> ManagerAnalytics:
+        """Compute aggregate stats for a single manager's transfers."""
+        scored = [t for t in transfers if t.roi is not None]
+
+        if scored:
+            rois = [t.roi for t in scored]  # type: ignore[misc]
+            total_roi = sum(rois)
+            avg_roi = total_roi / len(rois)
+            best = max(scored, key=lambda t: t.roi)  # type: ignore[arg-type,return-value]
+            worst = min(scored, key=lambda t: t.roi)  # type: ignore[arg-type,return-value]
+            hit_rate = sum(1 for r in rois if r > 0) / len(rois)
+        else:
+            total_roi = None
+            avg_roi = None
+            best = None
+            worst = None
+            hit_rate = None
+
+        return ManagerAnalytics(
+            manager=manager,
+            transfers=transfers,
+            best_transfer=best,
+            worst_transfer=worst,
+            total_trades=len(transfers),
+            avg_roi=avg_roi,
+            total_roi=total_roi,
+            hit_rate=hit_rate,
+        )
+
+    @staticmethod
+    async def get_transfer_analytics(
+        query: AnalyticsQuery,
+    ) -> list[ManagerAnalytics]:
+        """Return per-manager transfer analytics for a gameweek range."""
+        pipeline: list[dict[str, Any]] = [
+            {
+                "$match": {
+                    "entry": {"$in": query.entry_ids},
+                    "event": {
+                        "$gte": query.game_week_start,
+                        "$lte": query.game_week_end,
+                    },
+                }
+            },
+            {"$sort": {"event": DESCENDING, "time": DESCENDING}},
+            {
+                "$lookup": {
+                    "from": "players",
+                    "localField": "element_in",
+                    "foreignField": "_id",
+                    "as": "_player_in",
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "players",
+                    "localField": "element_out",
+                    "foreignField": "_id",
+                    "as": "_player_out",
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "managers",
+                    "localField": "entry",
+                    "foreignField": "entry",
+                    "as": "_manager",
+                }
+            },
+            {
+                "$addFields": {
+                    "element_in_player": {"$arrayElemAt": ["$_player_in", 0]},
+                    "element_out_player": {"$arrayElemAt": ["$_player_out", 0]},
+                    "manager": {"$arrayElemAt": ["$_manager", 0]},
+                }
+            },
+            {"$unset": ["_player_in", "_player_out", "_manager"]},
+        ]
+
+        collection = Transfer.get_pymongo_collection()
+        docs = await (await collection.aggregate(pipeline)).to_list(length=None)
+
+        def _validate[T: BaseModel](doc: dict, key: str, model: type[T]) -> T | None:
+            data = doc.get(key)
+            return model.model_validate(data) if data else None
+
+        by_entry: dict[int, tuple[ManagerSummary, list[TransferDetail]]] = {}
+        for doc in docs:
+            entry = doc["entry"]
+
+            if entry not in by_entry:
+                manager = _validate(doc, "manager", ManagerSummary)
+                if manager is None:
+                    continue
+                by_entry[entry] = (manager, [])
+
+            by_entry[entry][1].append(
+                TransferDetail(
+                    id=doc["_id"],
+                    event=doc["event"],
+                    element_in=_validate(doc, "element_in_player", PlayerSummary),
+                    element_in_cost=doc["element_in_cost"],
+                    element_out=_validate(doc, "element_out_player", PlayerSummary),
+                    element_out_cost=doc["element_out_cost"],
+                    element_in_points=doc.get("element_in_points"),
+                    element_out_points=doc.get("element_out_points"),
+                    time=doc["time"],
+                )
+            )
+
+        return [
+            TransferService._build_manager_analytics(manager, transfers)
+            for manager, transfers in by_entry.values()
         ]
 
     @staticmethod

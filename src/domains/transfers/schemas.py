@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
 class FPLTransferResponse(BaseModel):
@@ -63,3 +63,52 @@ class TransferOut(BaseModel):
     element_in_points: int | None = None
     element_out_points: int | None = None
     time: datetime
+
+
+class TransferDetail(BaseModel):
+    """A single scored transfer with computed ROI."""
+
+    id: str
+    event: int
+    element_in: PlayerSummary | None
+    element_in_cost: int
+    element_out: PlayerSummary | None
+    element_out_cost: int
+    element_in_points: int | None = None
+    element_out_points: int | None = None
+    time: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def roi(self) -> int | None:
+        if self.element_in_points is None or self.element_out_points is None:
+            return None
+        return self.element_in_points - self.element_out_points
+
+
+class AnalyticsQuery(BaseModel):
+    """Query parameters for the transfer analytics endpoint."""
+
+    entry_ids: list[int] = Field(
+        ..., min_length=1, max_length=3, description="Manager entry IDs to analyse"
+    )
+    game_week_start: int = Field(..., ge=1, le=38, description="Start gameweek")
+    game_week_end: int = Field(..., ge=1, le=38, description="End gameweek")
+
+
+class ManagerAnalytics(BaseModel):
+    """Transfer analytics for a single manager over a gameweek range."""
+
+    manager: ManagerSummary
+    transfers: list[TransferDetail]
+    best_transfer: TransferDetail | None
+    worst_transfer: TransferDetail | None
+    total_trades: int
+    avg_roi: float | None
+    total_roi: int | None
+    hit_rate: float | None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def total_transfers(self) -> int:
+        return len(self.transfers)
