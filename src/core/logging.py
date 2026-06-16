@@ -6,7 +6,7 @@ from contextvars import ContextVar
 
 from loguru import logger as _loguru_logger
 
-from src.core.enums import Environment
+from src.core.settings import Environment
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="")
 

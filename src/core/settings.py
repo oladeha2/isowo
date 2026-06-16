@@ -1,8 +1,16 @@
 """Application settings loaded from environment variables."""
 
+from enum import StrEnum
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.core.enums import Environment
+
+class Environment(StrEnum):
+    """Deployment environment."""
+
+    LOCAL = "local"
+    DEV = "dev"
+    PROD = "prod"
 
 
 class Settings(BaseSettings):

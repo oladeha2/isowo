@@ -5,7 +5,7 @@ import asyncio
 from src.apps.celery.main import celery
 from src.core.logging import logger
 from src.core.services.fpl import FPLService
-from src.database.session import init_db
+from src.core.session import init_db
 from src.domains.players.models import Player
 from src.domains.players.service import PlayerService
 
