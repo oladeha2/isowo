@@ -30,6 +30,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     dispatch_task("sync-fpl-players")
     dispatch_task("sync-fpl-managers")
     dispatch_task("sync-fpl-transfers")
+    dispatch_task("sync-fpl-transfer-points")
     yield
     client.close()
     logger.info("Shutting down {app}", app=settings.APP_NAME)

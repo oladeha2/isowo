@@ -28,6 +28,11 @@ celery.conf.beat_schedule = {
         "task": "sync-fpl-transfers",
         "schedule": 1800,
     },
+    # each gameweek is completed by 9am on the following Tuesday
+    "sync-fpl-transfer-points-tuesday-9am": {
+        "task": "sync-fpl-transfer-points",
+        "schedule": crontab(hour=13, minute=0, day_of_week=2),
+    },
 }
 
 

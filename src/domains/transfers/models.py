@@ -17,6 +17,8 @@ class Transfer(Document):
     element_in_cost: int
     element_out: int
     element_out_cost: int
+    element_in_points: int | None = None
+    element_out_points: int | None = None
     time: datetime
     created_at: datetime = _EPOCH
     updated_at: datetime = _EPOCH

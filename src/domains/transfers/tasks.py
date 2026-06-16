@@ -24,6 +24,11 @@ async def _sync_fpl_transfers() -> int:
     return await TransferService.sync_transfers(transfers_data)
 
 
+async def _sync_transfer_points() -> int:
+    await init_db(document_models=[Transfer])
+    return await TransferService.sync_transfer_points()
+
+
 @celery.task(name="sync-fpl-transfers")
 def sync_fpl_transfers() -> str:
     """Fetch transfers for all league managers and upsert into the database."""
@@ -33,3 +38,14 @@ def sync_fpl_transfers() -> str:
         logger.exception("FPL transfer sync failed")
         raise
     return f"Synced {count} transfers"
+
+
+@celery.task(name="sync-fpl-transfer-points")
+def sync_fpl_transfer_points() -> str:
+    """Enrich transfers with player points for their gameweek."""
+    try:
+        count = asyncio.run(_sync_transfer_points())
+    except Exception:
+        logger.exception("FPL transfer points sync failed")
+        raise
+    return f"Scored {count} transfers"

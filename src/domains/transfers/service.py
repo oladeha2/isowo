@@ -1,5 +1,6 @@
 """Business logic for syncing and querying FPL manager transfers."""
 
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel
 from pymongo import DESCENDING, UpdateOne
 
 from src.core.logging import logger
+from src.core.services.fpl import FPLService
 from src.domains.transfers.models import Transfer
 from src.domains.transfers.schemas import (
     FPLTransferResponse,
@@ -97,6 +99,8 @@ class TransferService:
                 element_in_cost=doc["element_in_cost"],
                 element_out=_validate(doc, "element_out_player", PlayerSummary),
                 element_out_cost=doc["element_out_cost"],
+                element_in_points=doc.get("element_in_points"),
+                element_out_points=doc.get("element_out_points"),
                 time=doc["time"],
             )
             for doc in docs
@@ -146,4 +150,64 @@ class TransferService:
             inserted=result.upserted_count,
             modified=result.modified_count,
         )
+        return total
+
+    @staticmethod
+    async def sync_transfer_points() -> int:
+        """Enrich unscored transfers with player points from finished gameweeks."""
+        finished_gws = await FPLService.get_finished_gameweek_ids()
+        if not finished_gws:
+            logger.info("No finished gameweeks — nothing to score")
+            return 0
+
+        collection = Transfer.get_pymongo_collection()
+        cursor = collection.find(
+            {"element_in_points": None, "event": {"$in": list(finished_gws)}},
+            projection={"_id": 1, "event": 1, "element_in": 1, "element_out": 1},
+        )
+        unscored = await cursor.to_list(length=None)
+
+        if not unscored:
+            logger.info("All transfers already scored")
+            return 0
+
+        by_event: dict[int, list[dict]] = defaultdict(list)
+        for doc in unscored:
+            by_event[doc["event"]].append(doc)
+
+        logger.info(
+            "Scoring {transfers} transfers across {gws} gameweek(s)",
+            transfers=len(unscored),
+            gws=len(by_event),
+        )
+
+        now = datetime.now(tz=UTC)
+        operations: list[UpdateOne] = []
+
+        for event_id, transfers in by_event.items():
+            live_data = await FPLService.get_event_live(event_id)
+            points_map: dict[int, int] = {
+                el["id"]: el["stats"]["total_points"] for el in live_data.get("elements", [])
+            }
+
+            operations.extend(
+                UpdateOne(
+                    {"_id": doc["_id"]},
+                    {
+                        "$set": {
+                            "element_in_points": points_map.get(doc["element_in"], 0),
+                            "element_out_points": points_map.get(doc["element_out"], 0),
+                            "updated_at": now,
+                        }
+                    },
+                )
+                for doc in transfers
+            )
+
+        if not operations:
+            return 0
+
+        result = await collection.bulk_write(operations, ordered=False)
+        total = result.modified_count
+        logger.info("Scored {count} transfers with points", count=total)
         return total

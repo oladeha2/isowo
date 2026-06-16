@@ -56,6 +56,28 @@ class FPLService:
         return all_results
 
     @staticmethod
+    async def get_event_live(event_id: int) -> dict[str, Any]:
+        """Fetch live player data for a gameweek."""
+        url = f"{settings.FPL_BASE_URL}/event/{event_id}/live/"
+        logger.info("Fetching live data for gameweek {gw}", gw=event_id)
+
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=30)
+            response.raise_for_status()
+
+        return response.json()
+
+    @staticmethod
+    async def get_finished_gameweek_ids() -> set[int]:
+        """Return the set of gameweek IDs that are fully finished."""
+        data = await FPLService.get_bootstrap_static()
+        return {
+            event["id"]
+            for event in data.get("events", [])
+            if event.get("finished") and event.get("data_checked")
+        }
+
+    @staticmethod
     async def get_entry_transfers(
         entry_id: int, client: httpx.AsyncClient
     ) -> list[dict[str, Any]]:
