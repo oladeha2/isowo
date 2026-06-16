@@ -11,12 +11,10 @@ from src.core.settings import settings
 class FPLService:
     """Async client for the FPL public API."""
 
-    def __init__(self, base_url: str = settings.FPL_BASE_URL) -> None:
-        self.base_url = base_url
-
-    async def get_bootstrap_static(self) -> dict[str, Any]:
+    @staticmethod
+    async def get_bootstrap_static() -> dict[str, Any]:
         """Fetch the full bootstrap-static payload."""
-        url = f"{self.base_url}/bootstrap-static/"
+        url = f"{settings.FPL_BASE_URL}/bootstrap-static/"
         logger.info("Fetching FPL bootstrap-static from {url}", url=url)
 
         async with httpx.AsyncClient() as client:
@@ -25,7 +23,8 @@ class FPLService:
 
         return response.json()
 
-    async def get_league_standings(self, league_id: int) -> list[dict[str, Any]]:
+    @staticmethod
+    async def get_league_standings(league_id: int) -> list[dict[str, Any]]:
         """Fetch all pages of classic league standings."""
         all_results: list[dict[str, Any]] = []
         page = 1
@@ -35,7 +34,7 @@ class FPLService:
         async with httpx.AsyncClient() as client:
             while True:
                 url = (
-                    f"{self.base_url}/leagues-classic/"
+                    f"{settings.FPL_BASE_URL}/leagues-classic/"
                     f"{league_id}/standings/?page_standings={page}"
                 )
                 response = await client.get(url, timeout=30)

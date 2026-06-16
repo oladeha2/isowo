@@ -12,11 +12,13 @@ from src.domains.managers.schemas import FPLManagerStandingResponse
 class ManagerService:
     """Handles parsing and persisting FPL league manager data."""
 
-    async def get_all(self) -> list[Manager]:
+    @staticmethod
+    async def get_all() -> list[Manager]:
         """Return all managers from the database."""
         return await Manager.find_all().to_list()
 
-    async def sync_managers(self, standings_data: list[dict], league_id: int) -> int:
+    @staticmethod
+    async def sync_managers(standings_data: list[dict], league_id: int) -> int:
         """Parse, validate, and upsert all managers. Returns count upserted."""
         now = datetime.now(tz=UTC)
         operations: list[UpdateOne] = []

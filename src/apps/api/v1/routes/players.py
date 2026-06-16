@@ -7,10 +7,8 @@ from src.domains.players.service import PlayerService
 
 router = APIRouter(prefix="/players", tags=["players"])
 
-player_service = PlayerService()
-
 
 @router.get("/")
 async def get_players() -> list[Player]:
     """Return all synced FPL players."""
-    return await player_service.get_all()
+    return await PlayerService.get_all()
