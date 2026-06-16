@@ -13,6 +13,7 @@ from src.core.utils import dispatch_task
 from src.database.session import init_db
 from src.domains.managers.models import Manager
 from src.domains.players.models import Player
+from src.domains.transfers.models import Transfer
 
 
 @asynccontextmanager
@@ -25,9 +26,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         app=settings.APP_NAME,
         env=settings.ENV,
     )
-    client = await init_db(document_models=[Player, Manager])
+    client = await init_db(document_models=[Player, Manager, Transfer])
     dispatch_task("sync-fpl-players")
     dispatch_task("sync-fpl-managers")
+    dispatch_task("sync-fpl-transfers")
     yield
     client.close()
     logger.info("Shutting down {app}", app=settings.APP_NAME)

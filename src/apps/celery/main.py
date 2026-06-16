@@ -9,7 +9,9 @@ from src.core.settings import settings
 setup_logging(env=settings.ENV, log_level=settings.LOG_LEVEL)
 
 celery = Celery(settings.APP_NAME)
-celery.autodiscover_tasks(["src", "src.domains.players", "src.domains.managers"])
+celery.autodiscover_tasks(
+    ["src", "src.domains.players", "src.domains.managers", "src.domains.transfers"]
+)
 
 celery.conf.broker_url = settings.CELERY_BROKER_URL
 celery.conf.result_backend = settings.CELERY_BACKEND_URL
@@ -21,6 +23,10 @@ celery.conf.beat_schedule = {
     "sync-fpl-managers-daily-midnight": {
         "task": "sync-fpl-managers",
         "schedule": crontab(hour=0, minute=0),
+    },
+    "sync-fpl-transfers-every-30m": {
+        "task": "sync-fpl-transfers",
+        "schedule": 1800,
     },
 }
 

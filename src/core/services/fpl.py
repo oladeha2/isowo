@@ -1,5 +1,6 @@
 """HTTP client for the Fantasy Premier League API."""
 
+import asyncio
 from typing import Any
 
 import httpx
@@ -53,3 +54,48 @@ class FPLService:
             pages=page,
         )
         return all_results
+
+    @staticmethod
+    async def get_entry_transfers(
+        entry_id: int, client: httpx.AsyncClient
+    ) -> list[dict[str, Any]]:
+        """Fetch all transfers for a single FPL entry."""
+        url = f"{settings.FPL_BASE_URL}/entry/{entry_id}/transfers/"
+        response = await client.get(url, timeout=30)
+        response.raise_for_status()
+        return response.json()
+
+    @staticmethod
+    async def get_entries_transfers(
+        entry_ids: list[int], concurrency: int = 5
+    ) -> list[dict[str, Any]]:
+        """Fetch transfers for multiple entries with bounded concurrency."""
+        semaphore = asyncio.Semaphore(concurrency)
+        all_transfers: list[dict[str, Any]] = []
+
+        async def _fetch(entry_id: int, client: httpx.AsyncClient) -> None:
+            async with semaphore:
+                try:
+                    transfers = await FPLService.get_entry_transfers(entry_id, client)
+                    all_transfers.extend(transfers)
+                except httpx.HTTPStatusError:
+                    logger.warning(
+                        "Failed to fetch transfers for entry {id}",
+                        id=entry_id,
+                    )
+
+        logger.info(
+            "Fetching transfers for {count} entries (concurrency={c})",
+            count=len(entry_ids),
+            c=concurrency,
+        )
+
+        async with httpx.AsyncClient() as client:
+            await asyncio.gather(*[_fetch(eid, client) for eid in entry_ids])
+
+        logger.info(
+            "Fetched {count} transfers across {entries} entries",
+            count=len(all_transfers),
+            entries=len(entry_ids),
+        )
+        return all_transfers
