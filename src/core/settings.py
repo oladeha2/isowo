@@ -1,7 +1,5 @@
 """Application settings loaded from environment variables."""
 
-from pathlib import Path
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.core.enums import Environment
@@ -11,7 +9,8 @@ class Settings(BaseSettings):
     """Central configuration for the isowo application."""
 
     model_config = SettingsConfigDict(
-        env_file=str(Path(__file__).parent.parent.parent / ".env"),
+        env_file=".env",
+        env_file_encoding="utf-8",
         extra="ignore",
     )
 
@@ -38,7 +37,6 @@ class Settings(BaseSettings):
     # OpenRouter (LLM)
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-
 
 
 settings = Settings()

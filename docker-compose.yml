@@ -10,10 +10,10 @@ services:
         while ! python -c "import socket; s=socket.create_connection((\"redis\", 6379), 2)" 2>/dev/null; do sleep 1; done;
         uv run uvicorn src.apps.api.main:app --host 0.0.0.0 --reload --port 8009 --timeout-keep-alive 300 --timeout-graceful-shutdown 300
       '
+    env_file: .env
     volumes:
       - ./src:/app/src
       - ./pyproject.toml:/app/pyproject.toml
-      - ./.env:/app/.env
     ports:
       - "8009:8009"
     depends_on:
@@ -63,10 +63,10 @@ services:
     build:
       context: .
     command: uv run celery -A src.apps.celery.main:celery worker --loglevel=info
+    env_file: .env
     volumes:
       - ./src:/app/src
       - ./pyproject.toml:/app/pyproject.toml
-      - ./.env:/app/.env
     depends_on:
       - redis
       - mongodb
@@ -75,10 +75,10 @@ services:
     build:
       context: .
     command: uv run celery -A src.apps.celery.main:celery beat --loglevel=info
+    env_file: .env
     volumes:
       - ./src:/app/src
       - ./pyproject.toml:/app/pyproject.toml
-      - ./.env:/app/.env
     depends_on:
       - redis
       - mongodb

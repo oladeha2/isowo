@@ -1,5 +1,6 @@
 """Business logic for syncing and querying FPL manager transfers."""
 
+import json
 from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
@@ -7,15 +8,19 @@ from typing import Any
 from pydantic import BaseModel
 from pymongo import DESCENDING, UpdateOne
 
+from src.core.exceptions import LLMServiceError
 from src.core.logging import logger
 from src.core.services.fpl import FPLService
+from src.core.services.openrouter import OpenRouterService
 from src.domains.transfers.models import Transfer
+from src.domains.transfers.prompts import SYSTEM_PROMPT, build_user_prompt
 from src.domains.transfers.schemas import (
     AnalyticsQuery,
     FPLTransferResponse,
     ManagerAnalytics,
     ManagerSummary,
     PlayerSummary,
+    TransferAnalyticsSummary,
     TransferDetail,
     TransferOut,
     TransferQuery,
@@ -226,6 +231,41 @@ class TransferService:
             TransferService._build_manager_analytics(manager, transfers)
             for manager, transfers in by_entry.values()
         ]
+
+    @staticmethod
+    async def get_transfer_summary(
+        query: AnalyticsQuery,
+    ) -> TransferAnalyticsSummary:
+        """Generate an LLM narrative summary of transfer analytics."""
+        analytics = await TransferService.get_transfer_analytics(query)
+
+        if not analytics or all(a.total_trades == 0 for a in analytics):
+            return TransferAnalyticsSummary(
+                narrative="Insufficient transfer data in the requested range.",
+                confidence_score=0.0,
+                evidence=[],
+                managers_analysed=[a.manager for a in analytics],
+            )
+
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": build_user_prompt(analytics)},
+        ]
+
+        raw = await OpenRouterService.chat(messages)
+
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            logger.error("LLM returned invalid JSON: {raw}", raw=raw[:500])
+            raise LLMServiceError from exc
+
+        return TransferAnalyticsSummary(
+            narrative=parsed["narrative"],
+            confidence_score=parsed["confidence_score"],
+            evidence=parsed.get("evidence", []),
+            managers_analysed=[a.manager for a in analytics],
+        )
 
     @staticmethod
     async def sync_transfers(transfers_data: list[dict]) -> int:

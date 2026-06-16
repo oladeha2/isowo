@@ -112,3 +112,20 @@ class ManagerAnalytics(BaseModel):
     @property
     def total_transfers(self) -> int:
         return len(self.transfers)
+
+
+class EvidenceItem(BaseModel):
+    """A single piece of evidence backing an LLM claim."""
+
+    claim: str
+    data_points: list[str]
+    transfer_ids: list[str]
+
+
+class TransferAnalyticsSummary(BaseModel):
+    """LLM-generated narrative summary of transfer analytics."""
+
+    narrative: str
+    confidence_score: float = Field(ge=0.0, le=1.0)
+    evidence: list[EvidenceItem]
+    managers_analysed: list[ManagerSummary]
