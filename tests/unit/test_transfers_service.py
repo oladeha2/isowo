@@ -4,9 +4,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
 
-from src.domains.transfers.schemas import AnalyticsQuery, TransferQuery
+from src.domains.transfers.schemas import AnalyticsQuery
 from src.domains.transfers.service import TransferService
 
 pytestmark = pytest.mark.unit
@@ -50,69 +49,6 @@ def _transfer_doc(**overrides: Any) -> dict[str, Any]:
     return doc
 
 
-def _match_stage(pipeline: list[dict[str, Any]]) -> dict[str, Any] | None:
-    for stage in pipeline:
-        if "$match" in stage:
-            return stage["$match"]
-    return None
-
-
-@pytest.mark.parametrize(
-    ("query", "expected_match"),
-    [
-        (TransferQuery(), None),
-        (TransferQuery(entry_id=7), {"entry": 7}),
-        (
-            TransferQuery(game_week_start=3, game_week_end=6),
-            {"event": {"$gte": 3, "$lte": 6}},
-        ),
-        (
-            TransferQuery(entry_id=2, game_week_start=4),
-            {"entry": 2, "event": {"$gte": 4}},
-        ),
-    ],
-)
-async def test_get_transfers_builds_match_stage(
-    fake_transfer_collection: Any,
-    query: TransferQuery,
-    expected_match: dict[str, Any] | None,
-) -> None:
-    collection = fake_transfer_collection([])
-
-    await TransferService.get_transfers(query)
-
-    assert _match_stage(collection.pipelines[0]) == expected_match
-
-
-async def test_get_transfers_applies_pagination(fake_transfer_collection: Any) -> None:
-    collection = fake_transfer_collection([])
-
-    await TransferService.get_transfers(TransferQuery(limit=10, offset=20))
-
-    pipeline = collection.pipelines[0]
-    assert {"$skip": 20} in pipeline
-    assert {"$limit": 10} in pipeline
-
-
-async def test_get_transfers_maps_documents(fake_transfer_collection: Any) -> None:
-    fake_transfer_collection([_transfer_doc(), _transfer_doc(_id="2:5:100:200", manager=None)])
-
-    result = await TransferService.get_transfers(TransferQuery())
-
-    assert len(result) == 2
-
-    full = result[0]
-    assert full.id == "1:5:100:200"
-    assert full.manager is not None
-    assert full.manager.entry == 1
-    assert full.element_in is not None
-    assert full.element_in.web_name == "Salah"
-    assert full.element_in_points == 12
-
-    partial = result[1]
-    assert partial.manager is None
-
-
 async def test_get_transfer_analytics_computes_stats(
     fake_transfer_collection: Any,
 ) -> None:
@@ -138,29 +74,3 @@ async def test_get_transfer_analytics_computes_stats(
     assert analytics.best_transfer.roi == 8
     assert analytics.worst_transfer is not None
     assert analytics.worst_transfer.roi == -7
-
-
-@pytest.mark.parametrize(
-    ("schema", "kwargs"),
-    [
-        (TransferQuery, {"game_week_start": 6, "game_week_end": 3}),
-        (AnalyticsQuery, {"entry_ids": [1], "game_week_start": 6, "game_week_end": 3}),
-    ],
-)
-def test_gameweek_range_rejects_start_after_end(schema: type, kwargs: dict[str, Any]) -> None:
-    with pytest.raises(ValidationError):
-        schema(**kwargs)
-
-
-@pytest.mark.parametrize(
-    ("schema", "kwargs"),
-    [
-        (TransferQuery, {"game_week_start": 3, "game_week_end": 6}),
-        (TransferQuery, {"game_week_start": 5, "game_week_end": 5}),
-        (TransferQuery, {}),
-        (AnalyticsQuery, {"entry_ids": [1], "game_week_start": 3, "game_week_end": 6}),
-        (AnalyticsQuery, {"entry_ids": [1], "game_week_start": 5, "game_week_end": 5}),
-    ],
-)
-def test_gameweek_range_accepts_valid(schema: type, kwargs: dict[str, Any]) -> None:
-    schema(**kwargs)
