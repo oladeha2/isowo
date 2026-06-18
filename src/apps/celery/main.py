@@ -3,7 +3,7 @@
 from celery import Celery
 from celery.schedules import crontab
 
-from src.core.logging import logger, setup_logging
+from src.core.logging import setup_logging
 from src.core.settings import settings
 
 setup_logging(env=settings.ENV, log_level=settings.LOG_LEVEL)
@@ -34,10 +34,3 @@ celery.conf.beat_schedule = {
         "schedule": crontab(hour=13, minute=0, day_of_week=2),
     },
 }
-
-
-@celery.task(name="hello-world-task")
-def hello_world_task() -> str:
-    """Smoke-test task."""
-    logger.info("Hello World from Celery")
-    return "ok"

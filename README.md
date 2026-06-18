@@ -278,7 +278,7 @@ Returns a list of `ManagerAnalytics` objects, each containing the manager's tran
     },
     "transfers": [
       {
-        "id": "12345-1-5",
+        "id": "12345:5:1:42",
         "event": 5,
         "element_in": {
           "id": 1,
@@ -336,7 +336,7 @@ The application uses OpenRouter for the LLM API call, meaning an OpenRouter API 
         "Average ROI of 4.5 points per transfer",
         "Best transfer: Haaland in GW5 returning 12 points (ROI +10)"
       ],
-      "transfer_ids": ["12345-1-5", "12345-42-8"]
+      "transfer_ids": ["12345:5:1:42"]
     }
   ],
   "managers_analysed": [
