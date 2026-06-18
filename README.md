@@ -73,9 +73,19 @@ This is the only variable you need to set. A default `LEAGUE_ID` is already conf
 docker compose up -d
 ```
 
-This brings up the API, Celery worker, Celery beat scheduler, MongoDB, Redis, Mongo Express and Redis Commander.
+This brings up the API, the web UI, Celery worker, Celery beat scheduler, MongoDB, Redis, Mongo Express and Redis Commander.
 
 You can view the API documentation at http://localhost:8009/docs to test out the endpoints and see the responses.
+
+**3. Open the web UI**
+
+A React UI ships as the `frontend` service and is served by nginx, which proxies API calls to the `api` service (so the browser stays same-origin and CORS is never an issue). Once the stack is up, open:
+
+```
+http://localhost:3030
+```
+
+From there you can pick 1–3 managers, choose a gameweek range, and compare their transfer activity side by side. The leading value in every stat is highlighted with a green border, and an AI scout report synthesises a narrative over the numbers with a confidence score and an evidence chain. The frontend source lives in `frontend/`.
 
 ### Architecture
 

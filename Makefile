@@ -13,6 +13,9 @@ rebuild:
 lint:
 	uv run ruff check --fix
 
+test:
+	uv run pytest tests/unit -m unit -v
+
 test-unit:
 	uv run pytest tests/unit -m unit -v
 

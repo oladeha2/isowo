@@ -20,6 +20,14 @@ services:
       - mongodb
       - redis
 
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3030:80"
+    depends_on:
+      - api
+
   mongodb:
     image: mongo:7
     ports:

@@ -1,8 +1,15 @@
 """Pydantic schemas for FPL transfer API responses."""
 
 from datetime import datetime
+from typing import Self
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, model_validator
+
+
+def _check_gw_range(start: int | None, end: int | None) -> None:
+    """Ensure the start gameweek does not exceed the end gameweek."""
+    if start is not None and end is not None and start > end:
+        raise ValueError("game_week_start cannot be greater than game_week_end")
 
 
 class FPLTransferResponse(BaseModel):
@@ -25,6 +32,11 @@ class TransferQuery(BaseModel):
     game_week_end: int | None = Field(None, ge=1, le=38, description="End gameweek")
     limit: int = Field(50, ge=1, le=200, description="Max results to return")
     offset: int = Field(0, ge=0, description="Number of results to skip")
+
+    @model_validator(mode="after")
+    def _validate_gw_range(self) -> Self:
+        _check_gw_range(self.game_week_start, self.game_week_end)
+        return self
 
 
 class PlayerSummary(BaseModel):
@@ -94,6 +106,11 @@ class AnalyticsQuery(BaseModel):
     )
     game_week_start: int = Field(..., ge=1, le=38, description="Start gameweek")
     game_week_end: int = Field(..., ge=1, le=38, description="End gameweek")
+
+    @model_validator(mode="after")
+    def _validate_gw_range(self) -> Self:
+        _check_gw_range(self.game_week_start, self.game_week_end)
+        return self
 
 
 class ManagerAnalytics(BaseModel):
